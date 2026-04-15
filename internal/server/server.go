@@ -1854,6 +1854,8 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 		mime = "application/javascript; charset=utf-8"
 	case strings.HasSuffix(name, ".json"):
 		mime = "application/json; charset=utf-8"
+	case strings.HasSuffix(name, ".svg"):
+		mime = "image/svg+xml"
 	}
 
 	w.Header().Set("Content-Type", mime)
