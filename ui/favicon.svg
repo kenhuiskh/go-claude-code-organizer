@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- Background -->
+  <rect width="32" height="32" rx="7" fill="#C85A20"/>
+  <!-- Folder tab -->
+  <path d="M5 13 L5 10 Q5 8.5 6.5 8.5 L13 8.5 L14.5 11.5 L26.5 11.5 Q28 11.5 28 13 L28 13 Z" fill="rgba(255,255,255,0.5)"/>
+  <!-- Folder body -->
+  <rect x="4" y="13" width="24" height="12" rx="2" fill="white"/>
+  <!-- Organized content lines (decreasing length = stacked items) -->
+  <rect x="8" y="16.5" width="16" height="1.5" rx="0.75" fill="#C85A20"/>
+  <rect x="8" y="19.5" width="11" height="1.5" rx="0.75" fill="#C85A20"/>
+  <rect x="8" y="22.5" width="7" height="1.5" rx="0.75" fill="#C85A20"/>
+</svg>
