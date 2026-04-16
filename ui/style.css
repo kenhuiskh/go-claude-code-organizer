@@ -650,6 +650,8 @@ body {
 .act-del:hover { background: oklch(0.95 0.04 25); color: var(--danger); }
 .act-resume { background: var(--accent); color: white; border: none; }
 .act-resume:hover { background: var(--accent-hover); }
+.act-rename-session { background: var(--surface-inset); color: var(--text-secondary); border: 1px solid var(--border); }
+.act-rename-session:hover { background: oklch(0.92 0.05 200); color: oklch(0.45 0.15 200); }
 .act-distill { background: var(--surface-inset); color: var(--text-secondary); border: 1px solid var(--border); }
 .act-distill:hover { background: oklch(0.92 0.05 280); color: oklch(0.45 0.15 280); }
 

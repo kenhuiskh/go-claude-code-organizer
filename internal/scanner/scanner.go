@@ -97,6 +97,8 @@ type ScanResult struct {
 	Items         []Item            `json:"items"`
 	Counts        map[string]int    `json:"counts"`
 	EnterpriseMcp EnterpriseMCP     `json:"enterpriseMcp"`
+	OS            string            `json:"os"`
+	WslDistro     string            `json:"wslDistro"`
 }
 
 // McpPolicy holds MCP allowlist/denylist policy.
@@ -2005,6 +2007,8 @@ func Scan() (*ScanResult, error) {
 		Items:         allItems,
 		Counts:        counts,
 		EnterpriseMcp: enterpriseMcp,
+		OS:            runtime.GOOS,
+		WslDistro:     os.Getenv("WSL_DISTRO_NAME"),
 	}, nil
 }
 

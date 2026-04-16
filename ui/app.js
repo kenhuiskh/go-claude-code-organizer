@@ -35,6 +35,8 @@ let toastTimer = null;
 let detailPreviewKey = null;
 let mcpDisabledNames = new Set(); // disabled MCP server names for current scope
 let mcpDisabledScopeId = null;   // which scope the disabled list was loaded for
+let serverOs = "";      // runtime.GOOS reported by the server ("windows", "darwin", "linux")
+let serverWslDistro = ""; // WSL_DISTRO_NAME if running inside WSL2, empty otherwise
 
 const uiState = {
   expandedScopes: new Set(),
@@ -101,17 +103,47 @@ const BADGE_CLASS = {
 
 /**
  * Open a file in VS Code via URI scheme.
- * Handles Windows paths (C:\foo\bar → /C:/foo/bar) and
- * directories (skills are folders, open SKILL.md inside).
+ * Uses the server's reported OS (serverOs / serverWslDistro) to build the
+ * correct URI for each platform:
+ *   - windows:            vscode://file/C:/path/to/file
+ *   - linux / darwin:     vscode://file/path/to/file
+ *   - WSL2 (linux + WSL_DISTRO_NAME set):
+ *                         vscode-remote://wsl+<distro>/path/to/file
+ * Directories (skills are folders) fall back to opening SKILL.md inside them.
  */
 function openInEditor(filePath) {
   if (!filePath) return;
-  // Windows: backslashes → forward slashes, ensure leading /
+
+  // Normalize to forward slashes and resolve path
   let p = filePath.replace(/\\/g, "/");
-  if (/^[A-Z]:/i.test(p)) p = "/" + p;
+
+  // Determine effective OS: use server-reported value, fall back to path heuristic
+  const os = serverOs || (/^[A-Za-z]:/.test(p) ? "windows" : "linux");
+
   // Skills are directories — try opening SKILL.md inside
   if (!p.match(/\.\w+$/)) p = p.replace(/\/$/, "") + "/SKILL.md";
-  window.open(`vscode://file${p}`, "_blank");
+
+  let uri;
+  if (os === "windows") {
+    // Ensure leading slash before drive letter: C:/path → /C:/path
+    if (/^[A-Za-z]:/.test(p)) p = "/" + p;
+    uri = `vscode://file${p}`;
+  } else if (serverWslDistro) {
+    // WSL2: browser runs on Windows; use the UNC path format (\\wsl.localhost\distro\...)
+    // which maps to vscode://file//wsl.localhost/<distro><path>.
+    // This uses the always-registered vscode:// scheme instead of vscode-remote://,
+    // which requires the Remote-WSL extension to register its own protocol handler.
+    uri = `vscode://file//wsl.localhost/${serverWslDistro}${p}`;
+  } else {
+    // macOS / native Linux: path already starts with /
+    uri = `vscode://file${p}`;
+  }
+
+  const a = document.createElement("a");
+  a.href = uri;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
 }
 
 const SHORT_DATE = new Intl.DateTimeFormat("en-US", {
@@ -126,9 +158,13 @@ async function init() {
   try {
     console.log("[CCO] init start");
     data = await fetchJson("/api/scan");
+    serverOs = data?.os || "";
+    serverWslDistro = data?.wslDistro || "";
     console.log("[CCO] /api/scan data received", {
       scopes: data?.scopes?.length ?? 0,
       items: data?.items?.length ?? 0,
+      os: serverOs,
+      wslDistro: serverWslDistro,
     });
     selectedScopeId = getInitialSelectedScopeId();
     initializeScopeState();
@@ -397,6 +433,25 @@ function setupItemList() {
         navigator.clipboard.writeText(cmd).then(() => {
           toast("Copied resume command — paste in terminal");
         });
+      } else if (actionBtn.dataset.action === "rename-session") {
+        const currentName = item.name || "";
+        const newName = prompt("Rename session:", currentName);
+        if (newName === null || newName.trim() === "" || newName.trim() === currentName) return;
+        actionBtn.disabled = true;
+        try {
+          const resp = await fetch(`/api/session-rename?path=${encodeURIComponent(item.path)}&title=${encodeURIComponent(newName.trim())}`, { method: "POST" });
+          const data = await resp.json();
+          if (data.ok) {
+            toast("Session renamed");
+            refreshUI();
+          } else {
+            toast(`Error: ${data.error}`, true);
+          }
+        } catch (err) {
+          toast(`Error: ${err.message}`, true);
+        } finally {
+          actionBtn.disabled = false;
+        }
       } else if (actionBtn.dataset.action === "distill") {
         // Distill session via API
         actionBtn.disabled = true;
@@ -1190,6 +1245,7 @@ function renderItem(item) {
   const sessionActions = item.subType === "session" ? `
     <span class="item-actions">
       <button type="button" class="act-btn act-resume" data-action="resume" title="Copy resume command">Resume</button>
+      <button type="button" class="act-btn act-rename-session" data-action="rename-session" title="Rename session">Rename</button>
       <button type="button" class="act-btn act-distill" data-action="distill" title="Distill session (backup + clean)">Distill</button>
     </span>` : null;
 

@@ -286,6 +286,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/session-preview", s.handleSessionPreview)
 	s.mux.HandleFunc("/api/session-cost", s.handleSessionCost)
 	s.mux.HandleFunc("/api/session-distill", s.handleSessionDistill)
+	s.mux.HandleFunc("/api/session-rename", s.handleSessionRename)
 	s.mux.HandleFunc("/api/browse-dirs", s.handleBrowseDirs)
 	s.mux.HandleFunc("/api/export", s.handleExport)
 	s.mux.HandleFunc("/api/backup/status", s.handleBackupStatus)
@@ -1021,6 +1022,27 @@ func (s *Server) handleSessionDistill(w http.ResponseWriter, r *http.Request) {
 		"sessionId": result.SessionID,
 		"stats":     result.Stats,
 	})
+}
+
+// ── API: session-rename ───────────────────────────────────────────────────────
+
+func (s *Server) handleSessionRename(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"ok": false, "error": "method not allowed"})
+		return
+	}
+	filePath := r.URL.Query().Get("path")
+	if filePath == "" || !strings.HasSuffix(filePath, ".jsonl") || !isPathAllowed(filePath) {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "Invalid or disallowed session path"})
+		return
+	}
+	title := r.URL.Query().Get("title")
+	if err := session.RenameSession(filePath, title); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": err.Error()})
+		return
+	}
+	invalidateCache()
+	writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true})
 }
 
 // ── API: browse-dirs ──────────────────────────────────────────────────────────
